@@ -6,9 +6,15 @@ const { callXmlRpc } = require("./xmlrpc.cjs");
 function flampDirs() {
   const home = os.homedir();
   return [
+    // Windows default (NBEMS suite)
+    path.join(home, "NBEMS.files", "FLAMP", "rx"),
+    // Linux / macOS defaults
     path.join(home, ".nbems", "FLAMP", "rx"),
     path.join(home, "NBEMS", "FLAMP", "rx"),
     path.join(home, "nbems", "FLAMP", "rx"),
+    // Older / alternate Windows locations sometimes seen
+    path.join(home, "flamp.files", "rx"),
+    path.join(home, "Documents", "NBEMS.files", "FLAMP", "rx"),
   ];
 }
 
@@ -37,33 +43,42 @@ function createBridge(win) {
     if (!win.isDestroyed()) win.webContents.send("nbems:status", status);
   }
 
+  function scanDir(dir, fresh) {
+    let names = [];
+    try {
+      names = fs.readdirSync(dir);
+    } catch {
+      return;
+    }
+    for (const name of names) {
+      if (name.startsWith(".")) continue;
+      const full = path.join(dir, name);
+      let stat;
+      try {
+        stat = fs.statSync(full);
+      } catch {
+        continue;
+      }
+      if (stat.isDirectory()) {
+        // Date subfolders (e.g. 20241206 or 06_12_2024) — scan one level down
+        scanDir(full, fresh);
+        continue;
+      }
+      if (!stat.isFile()) continue;
+      const key = `${full}:${stat.mtimeMs}:${stat.size}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (primed) fresh.push(name);
+    }
+  }
+
   function scanFlamp() {
     let watching = false;
     const fresh = [];
     for (const dir of flampDirs()) {
       if (!fs.existsSync(dir)) continue;
       watching = true;
-      let names = [];
-      try {
-        names = fs.readdirSync(dir);
-      } catch {
-        continue;
-      }
-      for (const name of names) {
-        if (name.startsWith(".")) continue;
-        const full = path.join(dir, name);
-        let stat;
-        try {
-          stat = fs.statSync(full);
-        } catch {
-          continue;
-        }
-        if (!stat.isFile()) continue;
-        const key = `${full}:${stat.mtimeMs}:${stat.size}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        if (primed) fresh.push(name);
-      }
+      scanDir(dir, fresh);
     }
     primed = true;
     return { watching, fresh };
