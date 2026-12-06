@@ -531,7 +531,7 @@ export function Console() {
             )}
           </section>
 
-          <section className="panel max-h-[40rem] overflow-auto p-3 lg:col-span-4">
+          <section className="panel overflow-auto p-3 lg:col-span-4">
             <TrafficPanel net={net} setNet={setNet} offer={offer} />
           </section>
         </div>
