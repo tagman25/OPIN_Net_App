@@ -378,8 +378,8 @@ export function Console() {
   const me = net.myCall.toUpperCase();
 
   return (
-    <main className="mx-auto min-h-screen max-w-7xl px-3 py-4 sm:px-5">
-      <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
+    <main className="mx-auto flex h-screen max-w-7xl flex-col px-3 py-4 sm:px-5">
+      <header className="mb-4 flex shrink-0 flex-wrap items-start justify-between gap-3">
         <div>
           <p className="flex items-center gap-2 text-sm font-medium text-accent">
             <Radio size={16} aria-hidden /> OPIN digital net
@@ -403,7 +403,7 @@ export function Console() {
         </div>
       </header>
 
-      <section className="panel mb-3 grid grid-cols-2 gap-2 p-3 lg:grid-cols-5">
+      <section className="panel mb-3 grid shrink-0 grid-cols-2 gap-2 p-3 lg:grid-cols-5">
         <label className="col-span-2 text-sm text-muted lg:col-span-1">
           Role
           <select className="field mt-1" value={net.role} onChange={(e) => chooseRole(e.target.value as Role)}>
@@ -437,7 +437,7 @@ export function Console() {
         )}
       </section>
 
-      <nav className="mb-3 flex gap-1 overflow-x-auto border-b border-line">
+      <nav className="mb-3 flex shrink-0 gap-1 overflow-x-auto border-b border-line">
         {([
           ["desk", "Desk"],
           ["auth", "DRYAD"],
@@ -452,8 +452,8 @@ export function Console() {
       </nav>
 
       {view === "desk" && (
-        <div className="grid gap-3 lg:grid-cols-12">
-          <section className="panel p-2 lg:col-span-3">
+        <div className="grid min-h-0 flex-1 items-stretch gap-3 lg:grid-cols-12">
+          <section className="panel flex h-full min-h-0 flex-col overflow-auto p-2 lg:col-span-3">
             <div className="mb-1 flex items-center justify-between gap-2">
               <h2 className="text-sm font-semibold">ZKS roll</h2>
               {net.role === "ncs" && (
@@ -482,7 +482,7 @@ export function Console() {
             </div>
           </section>
 
-          <section className="panel p-3 lg:col-span-5">
+          <section className="panel flex h-full min-h-0 flex-col overflow-auto p-3 lg:col-span-5">
             <ProofBanner net={net} />
             <RoleSteps net={net} rows={rows} canOpen={Boolean(table && !table.training)} offer={offer} blockOpen={(note) => setNet({
               ...net,
@@ -531,7 +531,7 @@ export function Console() {
             )}
           </section>
 
-          <section className="panel overflow-auto p-3 lg:col-span-4">
+          <section className="panel flex h-full min-h-0 flex-col overflow-auto p-3 lg:col-span-4">
             <TrafficPanel net={net} setNet={setNet} offer={offer} />
           </section>
         </div>
@@ -927,7 +927,7 @@ function RollList({
   }
 
   return (
-    <div className="max-h-[32rem] overflow-auto">
+    <div className="min-h-0 flex-1 overflow-auto">
       {pending.length > 0 && (
         <>
           <h3 className="mb-0.5 text-xs font-medium text-muted">Pending</h3>
