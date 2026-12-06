@@ -1263,8 +1263,8 @@ function TrafficPanel({ net, setNet, offer }: { net: Net; setNet: (n: Net) => vo
         </div>
       )}
 
-      <h3 className="mb-1 mt-4 text-sm font-medium">ZBO list</h3>
-      <p className="mb-1 text-xs text-muted">Select a station when that station has ZEV'd the piece. Select the same station again to clear it.</p>
+      <h3 className="mb-1 mt-4 text-sm font-medium">Still to send (ZBO)</h3>
+      <p className="mb-1 text-xs text-muted">Stations with traffic listed, waiting for their turn. ZOF starts their file.</p>
       {net.traffic.length === 0 && <p className="text-xs text-muted">Nothing listed yet. A station stays off this list until net control says R. Net control's own listing goes on immediately.</p>}
       <ul>
         {net.traffic.map((item) => (
@@ -1326,9 +1326,21 @@ function TrafficPanel({ net, setNet, offer }: { net: Net; setNet: (n: Net) => vo
         </div>
       )}
 
-      <h3 className="mb-1 mt-4 text-sm font-medium">Files</h3>
+      <h3 className="mb-1 mt-4 text-sm font-medium">Now sending</h3>
       {net.transfers.length === 0 && <p className="text-xs text-muted">No file on the air. Paste the FLAMP header and the station reports.</p>}
-      {net.transfers.map((item) => (
+      {net.transfers.map((item) => {
+        const roster = transferRoster(net, item)
+          .filter((row) => (net.role !== "ncs" && net.role !== "wl2k") || !fileViaWl2k(net, item).includes(row.call));
+        const hasAll = roster.filter((r) => r.report?.status === "have");
+        const needsFills = roster.filter((r) => r.report && r.report.status !== "have");
+        const noReport = roster.filter((r) => !r.report);
+        const total = roster.length;
+        const haveCount = hasAll.length;
+        const firstFill = needsFills[0];
+        const fillLine = firstFill && (net.role === "ncs" || net.role === "wl2k")
+          ? `${firstFill.call} DE ${net.ncs || net.myCall} ZOF ${firstFill.report?.preamble ? "PREAMBLE" : (firstFill.report?.missing.join(" ") || "FILLS")} K`
+          : null;
+        return (
         <div key={item.id} className="mb-3 border-b border-line pb-2">
           <p className="mono text-xs">
             {item.originator ? <span>{item.originator} </span> : null}
@@ -1337,34 +1349,50 @@ function TrafficPanel({ net, setNet, offer }: { net: Net; setNet: (n: Net) => vo
             {item.hash ? <span className="text-accent"> {`{${item.hash}}`}</span> : null}
             {item.blocks ? <span className="text-muted"> {item.blocks} blk</span> : null}
           </p>
-          <ul className="mt-1">
-            {transferRoster(net, item)
-              .filter((row) => (net.role !== "ncs" && net.role !== "wl2k") || !fileViaWl2k(net, item).includes(row.call))
-              .map((row) => (
-              <li key={row.call} className="flex flex-wrap items-center gap-1 py-0.5">
-                <span className="mono text-xs">{row.call}</span>
-                {!row.report && <span className="text-xs text-muted">not heard</span>}
-                {row.report?.status === "have" && <span className="text-xs text-ok">ZEV</span>}
-                {row.report?.status === "none" && <span className="text-xs text-danger">ZUG ZEV</span>}
-                {row.report?.preamble && <span className="text-xs text-danger">missing preamble</span>}
-                {row.report?.status === "miss" && !row.report.preamble && (
-                  <span className="text-xs text-danger">missing {row.report.missing.join(" ")}</span>
-                )}
-                {row.report?.status !== "have" && (
-                  <button className="btn btn-xs btn-accent" type="button" onClick={() => offer(scriptIntZev(net.ncs || net.myCall, row.call, item.hash || item.file || "FILE"))}>INT ZEV</button>
-                )}
-                <button
-                  className={row.report?.status === "have" ? "btn btn-xs btn-on" : "btn btn-xs"}
-                  type="button"
-                  title={row.report?.status === "have" ? `Clear ZEV for ${row.call}` : `Mark ${row.call} as having this file`}
-                  onClick={() => setNet(markFileZev(net, item.id, row.call))}
-                >{row.report?.status === "have" ? "ZEV" : "Mark ZEV"}</button>
-                {(net.role === "ncs" || net.role === "wl2k") && row.report?.status !== "have" && (
-                  <button className="btn btn-xs" type="button" onClick={() => setNet(sendViaWl2k(net, item.id, row.call))}>To WL2K</button>
-                )}
-              </li>
-            ))}
-          </ul>
+          {total > 0 && (
+            <p className="mt-1 text-xs text-muted">{haveCount} of {total} have it</p>
+          )}
+          {hasAll.length > 0 && (
+            <p className="mt-1 text-xs"><span className="text-ok">Has all</span> <span className="mono">{hasAll.map((r) => r.call).join(", ")}</span></p>
+          )}
+          {needsFills.length > 0 && (
+            <div className="mt-1">
+              <p className="text-xs text-accent">Needs fills</p>
+              <ul className="mt-0.5">
+                {needsFills.map((row) => (
+                  <li key={row.call} className="flex flex-wrap items-center gap-1 py-0.5">
+                    <span className="mono text-xs">{row.call}</span>
+                    {row.report?.preamble && <span className="text-xs text-danger">PREAMBLE</span>}
+                    {row.report?.status === "miss" && !row.report.preamble && row.report.missing.length > 0 && (
+                      <span className="text-xs text-danger">{row.report.missing.join(" ")}</span>
+                    )}
+                    {row.report?.status === "none" && <span className="text-xs text-danger">ZUG ZEV</span>}
+                    {row.report?.status !== "have" && (
+                      <button className="btn btn-xs btn-accent" type="button" onClick={() => offer(scriptIntZev(net.ncs || net.myCall, row.call, item.hash || item.file || "FILE"))}>INT ZEV</button>
+                    )}
+                    <button
+                      className={row.report?.status === "have" ? "btn btn-xs btn-on" : "btn btn-xs"}
+                      type="button"
+                      title={row.report?.status === "have" ? `Clear ZEV for ${row.call}` : `Mark ${row.call} as having this file`}
+                      onClick={() => setNet(markFileZev(net, item.id, row.call))}
+                    >{row.report?.status === "have" ? "ZEV" : "Mark ZEV"}</button>
+                    {(net.role === "ncs" || net.role === "wl2k") && row.report?.status !== "have" && (
+                      <button className="btn btn-xs" type="button" onClick={() => setNet(sendViaWl2k(net, item.id, row.call))}>To WL2K</button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {noReport.length > 0 && (
+            <p className="mt-1 text-xs"><span className="text-muted">No report</span> <span className="mono">{noReport.map((r) => r.call).join(", ")}</span></p>
+          )}
+          {fillLine && (
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <span className="mono text-xs text-ok">{fillLine}</span>
+              <button className="btn btn-xs" type="button" onClick={() => offer(fillLine)}>Copy</button>
+            </div>
+          )}
           {(net.role === "ncs" || net.role === "wl2k") && fileViaWl2k(net, item).length > 0 && (
             <p className="mt-1 flex flex-wrap items-center gap-1 text-xs">
               <span className="mono">{fileViaWl2k(net, item).join(" ")}</span>
@@ -1376,7 +1404,8 @@ function TrafficPanel({ net, setNet, offer }: { net: Net; setNet: (n: Net) => vo
           )}
           <button className="btn btn-xs mt-1" type="button" onClick={() => setNet(dismissTransfer(net, item.id))}>Clear</button>
         </div>
-      ))}
+        );
+      })}
       {qsyFor && (
         <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/60 px-4" onClick={() => setQsyFor(null)}>
           <div role="dialog" aria-modal="true" aria-labelledby="qsy-title" className="panel w-full max-w-md p-4" onClick={(e) => e.stopPropagation()}>
