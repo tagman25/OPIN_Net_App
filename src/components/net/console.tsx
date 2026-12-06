@@ -169,6 +169,7 @@ export function Console() {
   const [fileFolder, setFileFolder] = useState("Incoming");
   const [flamp, setFlamp] = useState("");
   const [pendingRole, setPendingRole] = useState<Role | null>(null);
+  const [pendingNcs, setPendingNcs] = useState<{ call: string; triplet: string | null; note: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const deskRef = useRef({ net, rows: null as Rows | null, usingTraining: false, forceTraining: false });
   const rxTail = useRef("");
@@ -192,13 +193,16 @@ export function Console() {
   }, [days, ready]);
 
   useEffect(() => {
-    if (!pendingRole) return;
+    if (!pendingRole && !pendingNcs) return;
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setPendingRole(null);
+      if (e.key === "Escape") {
+        setPendingRole(null);
+        setPendingNcs(null);
+      }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [pendingRole]);
+  }, [pendingRole, pendingNcs]);
 
   const training = useMemo(() => trainingDay(activeDate), [activeDate]);
   const storedDay = days.find((d) => d.date === activeDate) ?? null;
@@ -243,6 +247,7 @@ export function Console() {
     deskRef.current = { ...desk, net: result.net };
     setNet(result.net);
     if (result.suggestion) setDraft(result.suggestion);
+    if (result.pendingNcs) setPendingNcs(result.pendingNcs);
   }
 
   function takeLive(chunk: string) {
@@ -699,6 +704,45 @@ export function Console() {
             <div className="mt-4 flex flex-wrap justify-end gap-2">
               <button className="btn" type="button" onClick={() => setPendingRole(null)}>Stay as {ROLES.find((r) => r.id === net.role)?.label}</button>
               <button className="btn btn-accent" type="button" onClick={() => { applyRole(pendingRole); setPendingRole(null); }}>Switch</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {pendingNcs && (
+        <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/60 px-4" onClick={() => setPendingNcs(null)}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="ncs-switch-title"
+            className="panel w-full max-w-md p-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 id="ncs-switch-title" className="text-lg font-semibold">New net control?</h2>
+            <p className="mt-2 text-sm text-muted">
+              {pendingNcs.call} authenticated with ZNB {pendingNcs.triplet ?? "—"} and is claiming net control.
+              The net is already open with {net.ncs || "the current NCS"}.
+              Accept the new NCS? This changes net control and can affect the ZKS list.
+            </p>
+            <div className="mt-4 flex flex-wrap justify-end gap-2">
+              <button className="btn" type="button" onClick={() => setPendingNcs(null)}>Keep {net.ncs || "current NCS"}</button>
+              <button
+                className="btn btn-accent"
+                type="button"
+                onClick={() => {
+                  setNet((n) => ({
+                    ...n,
+                    ncs: pendingNcs.call,
+                    ncsProof: "good",
+                    ncsProofNote: pendingNcs.note,
+                    ncsTriplet: pendingNcs.triplet,
+                    ncsTripletOk: true,
+                    log: [...n.log, { time: new Date().toISOString().slice(11, 16), source: "SYSTEM", message: `Accepted ${pendingNcs.call} as new NCS` }].slice(-400),
+                  }));
+                  setPendingNcs(null);
+                }}
+              >
+                Accept {pendingNcs.call}
+              </button>
             </div>
           </div>
         </div>
