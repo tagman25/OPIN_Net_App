@@ -1264,12 +1264,21 @@ function TrafficPanel({ net, setNet, offer }: { net: Net; setNet: (n: Net) => vo
       )}
 
       <h3 className="mb-1 mt-4 text-sm font-medium">Still to send (ZBO)</h3>
-      <p className="mb-1 text-xs text-muted">Stations with traffic listed, waiting for their turn. ZOF starts their file.</p>
+      <p className="mb-1 text-xs text-muted">Stations with traffic listed, waiting for their turn. Sorted by precedence — higher clears first. ZOF starts their file.</p>
       {net.traffic.length === 0 && <p className="text-xs text-muted">Nothing listed yet. A station stays off this list until net control says R. Net control's own listing goes on immediately.</p>}
       <ul>
-        {net.traffic.map((item) => (
-          <li key={item.id} className="border-b border-line py-1">
+        {[...net.traffic]
+          .map((item, index) => ({ item, index }))
+          .sort((a, b) => {
+            const rank = (p: string) => ({ Z: 0, O: 1, P: 2, R: 3 }[p] ?? 9);
+            const best = (t: typeof a.item) => Math.min(...t.pieces.map((p) => rank(p.precedence)));
+            const diff = best(a.item) - best(b.item);
+            return diff !== 0 ? diff : a.index - b.index;
+          })
+          .map(({ item }, at) => (
+          <li key={item.id} className={`border-b border-line py-1 ${at === 0 ? "rounded bg-surface-2 px-1" : ""}`}>
             <div className="flex flex-wrap items-center gap-1">
+              {at === 0 && <span className="chip text-accent text-[10px] font-semibold">NEXT</span>}
               <span className="mono text-xs">{item.originator} {pieceText(item.pieces)}</span>
               {net.role === "ncs" && (
                 <>
